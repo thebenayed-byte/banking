@@ -1,0 +1,12 @@
+{
+  "users": [
+    {
+      "id": "840f2bf4-c610-43cc-b4a6-49996d8b45b5",
+      "username": "ayed",
+      "password": "1234",
+      "accountNumber": "CM602046575",
+      "balance": 10000,
+      "history": []
+    }
+  ]
+}

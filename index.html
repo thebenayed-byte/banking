@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banque Digitale Pro</title>
+
+<style>
+body{
+    font-family: Arial;
+    background: linear-gradient(135deg,#141e30,#243b55);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    margin:0;
+}
+.container{
+    background:white;
+    width:400px;
+    padding:25px;
+    border-radius:15px;
+    box-shadow:0 15px 40px rgba(0,0,0,0.4);
+    max-height:95vh;
+    overflow:auto;
+}
+h2{text-align:center;}
+input{
+    width:100%;
+    padding:10px;
+    margin:8px 0;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+button{
+    width:100%;
+    padding:10px;
+    margin-top:10px;
+    border:none;
+    border-radius:8px;
+    background:#243b55;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+button:hover{background:#141e30;}
+.hidden{display:none;}
+.balance{
+    font-size:20px;
+    font-weight:bold;
+    text-align:center;
+    margin:10px 0;
+}
+.transaction{
+    background:#f4f4f4;
+    padding:6px;
+    margin-top:5px;
+    border-radius:6px;
+    font-size:13px;
+}
+.directory{
+    background:#f9f9f9;
+    padding:10px;
+    border-radius:8px;
+    margin-top:10px;
+    font-size:13px;
+}
+.logout{background:#c0392b;}
+.message{text-align:center;font-weight:bold;margin-top:10px;}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- INSCRIPTION -->
+<div id="registerSection">
+    <h2>Créer un compte</h2>
+    <input type="text" id="regUsername" placeholder="Pseudo">
+    <input type="password" id="regPassword" placeholder="Mot de passe">
+    <button onclick="register()">S'inscrire</button>
+    <p style="text-align:center;">
+        <a href="#" onclick="showLogin()">Se connecter</a>
+    </p>
+</div>
+
+<!-- LOGIN -->
+<div id="loginSection" class="hidden">
+    <h2>Connexion</h2>
+    <input type="text" id="loginUsername" placeholder="Pseudo">
+    <input type="password" id="loginPassword" placeholder="Mot de passe">
+    <button onclick="login()">Connexion</button>
+    <p style="text-align:center;">
+        <a href="#" onclick="showRegister()">Créer un compte</a>
+    </p>
+</div>
+
+<!-- BANQUE -->
+<div id="bankSection" class="hidden">
+    <h2>Mon Compte</h2>
+    <div><b>Numéro :</b> <span id="accountNumber"></span></div>
+    <div class="balance">Solde : <span id="balance"></span> €</div>
+
+    <h3>Transfert</h3>
+    <input type="text" id="recipientAccount" placeholder="Numéro de compte destinataire">
+    <input type="number" id="amount" placeholder="Montant">
+    <button onclick="transfer()">Envoyer</button>
+
+    <div class="message" id="message"></div>
+
+    <h3>Historique</h3>
+    <div id="history"></div>
+
+    <h3>Annuaire</h3>
+    <div id="directory" class="directory"></div>
+
+    <button class="logout" onclick="logout()">Déconnexion</button>
+</div>
+
+</div>
+
+<script>
+let currentUser = null;
+const API = "http://localhost:3000";
+
+/* ---------- INSCRIPTION ---------- */
+async function register(){
+    const username = regUsername.value;
+    const password = regPassword.value;
+
+    const res = await fetch(API+"/register",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({username,password})
+    });
+
+    const data = await res.json();
+    alert(data.message);
+    showLogin();
+}
+
+/* ---------- LOGIN ---------- */
+async function login(){
+    const username = loginUsername.value;
+    const password = loginPassword.value;
+
+    const res = await fetch(API+"/login",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({username,password})
+    });
+
+    if(res.status!==200){
+        alert("Identifiants incorrects");
+        return;
+    }
+
+    currentUser = await res.json();
+
+    loginSection.classList.add("hidden");
+    bankSection.classList.remove("hidden");
+
+    updateUI();
+    loadDirectory();
+}
+
+/* ---------- UPDATE UI ---------- */
+function updateUI(){
+    accountNumber.innerText = currentUser.accountNumber;
+    balance.innerText = currentUser.balance;
+
+    history.innerHTML="";
+    currentUser.history.slice().reverse().forEach(t=>{
+        history.innerHTML += `<div class="transaction">${t}</div>`;
+    });
+}
+
+/* ---------- TRANSFERT ---------- */
+async function transfer(){
+    const recipientAccount = document.getElementById("recipientAccount").value;
+    const amount = parseFloat(document.getElementById("amount").value);
+
+    const res = await fetch(API+"/transfer",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+            senderAccount: currentUser.accountNumber,
+            recipientAccount,
+            amount
+        })
+    });
+
+    const data = await res.json();
+
+    if(res.status!==200){
+        message.style.color="red";
+        message.innerText=data.message;
+        return;
+    }
+
+    message.style.color="green";
+    message.innerText=data.message;
+
+    currentUser.balance = data.newBalance;
+    currentUser.history.push(`Envoyé ${amount}€`);
+
+    updateUI();
+}
+
+/* ---------- ANNuaire ---------- */
+async function loadDirectory(){
+    const res = await fetch(API+"/directory");
+    const users = await res.json();
+
+    directory.innerHTML="";
+    users.forEach(u=>{
+        directory.innerHTML += `<div>${u.username} - ${u.accountNumber}</div>`;
+    });
+}
+
+/* ---------- NAVIGATION ---------- */
+function logout(){
+    currentUser=null;
+    bankSection.classList.add("hidden");
+    loginSection.classList.remove("hidden");
+}
+function showLogin(){
+    registerSection.classList.add("hidden");
+    loginSection.classList.remove("hidden");
+}
+function showRegister(){
+    loginSection.classList.add("hidden");
+    registerSection.classList.remove("hidden");
+}
+</script>
+
+</body>
+</html>
